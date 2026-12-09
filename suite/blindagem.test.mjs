@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import perfil from '../config/caminus.json' with { type: 'json' };
-import estrutura from '../config/estrutura.json' with { type: 'json' };
 import { validarArvorePublica, validarNamespaces, validarRaizRepositorio } from '../build/blindagem.ts';
 import { classificarRota } from '../produto/src/rotas.ts';
 
@@ -25,15 +24,6 @@ test('o ponto segrega recursos internos e preserva sublinhados nos códigos', ()
   assert.throws(() => validarNamespaces({ ...perfil, manual: { ...perfil.manual, adicionais: '_-.' } }));
   assert.throws(() => validarNamespaces({ ...perfil, banco: { ...perfil.banco, alfabeto: perfil.banco.alfabeto + '.' } }));
   assert.throws(() => validarNamespaces({ ...perfil, banco: { ...perfil.banco, shard: { ...perfil.banco.shard, raiz: 'db' } } }));
-});
-
-test('a fonte dos cadastros ocupa uma raiz exclusiva e separa as modalidades', () => {
-  for (const raiz of ['dados', '_I.CAMINUS', estrutura.site.montagem, perfil.banco.shard.raiz]) {
-    assert.throws(() => validarNamespaces(perfil, { ...estrutura, acervo: { ...estrutura.acervo, raiz } }));
-  }
-  for (const banco of ['../outro.json', estrutura.acervo.manual + '/registros.json']) {
-    assert.throws(() => validarNamespaces(perfil, { ...estrutura, acervo: { ...estrutura.acervo, banco } }));
-  }
 });
 
 test('novos recursos de checkout exigem posição reservada', async t => {

@@ -1,106 +1,102 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import estrutura from '../config/estrutura.json' with { type: 'json' };
+import { aplicarPedido, estadoInicial } from '../gestao/operacoes.ts';
+import { resolverRotaLiteral } from '../produto/src/resolver-rota.ts';
 import perfil from '../config/caminus.json' with { type: 'json' };
-import { arquivoDoCodigoBanco } from '../produto/src/rotas.ts';
-import { listarCadastrosManuais } from '../build/listar-cadastros-manuais.ts';
 
 const executar = promisify(execFile);
-const cli = fileURLToPath(new URL('../build/montar-produto.ts', import.meta.url));
-const checkout = fileURLToPath(new URL('../../', import.meta.url));
+const scriptBuild = fileURLToPath(new URL('../build/montar-produto.ts', import.meta.url));
+const python = process.platform === 'win32' ? 'python' : 'python3';
 
-test('monta a revisão configurada fora do checkout e protege um estágio ocupado', async t => {
-  const raiz = await mkdtemp(join(tmpdir(), 'caminus-entrega-'));
-  t.after(() => rm(raiz, { recursive: true, force: true }));
-  const estagio = join(raiz, 'produto');
-  await mkdir(estagio);
-  const montar = () => executar(process.execPath, [cli, 'produto'], { cwd: raiz });
-  await writeFile(join(estagio, 'anterior'), 'preservar');
-  await assert.rejects(montar);
-  assert.deepEqual(await readdir(estagio), ['anterior']);
-  assert.equal(await readFile(join(estagio, 'anterior'), 'utf8'), 'preservar');
-  await rm(join(estagio, 'anterior'));
-  await montar();
-  const arquivo = await readFile(join(estagio, '404.html'), 'utf8');
-  assert.ok(arquivo.includes('<template data-modelo>'));
-  assert.doesNotMatch(arquivo, /[\r\n\t]/);
-  assert.deepEqual(await readFile(join(estagio, 'index.html')),
-    await readFile(new URL('../produto/src/index.html', import.meta.url)));
-  const acervo = join(checkout, estrutura.acervo.raiz);
-  const manual = join(acervo, estrutura.acervo.manual);
-  const caminhos = await listarCadastrosManuais(manual, perfil.manual.arquivo);
-  assert.ok(caminhos.length, 'A demo precisa de um cadastro manual persistente.');
-  for (const caminho of caminhos) {
-    assert.deepEqual(await readFile(join(estagio, caminho)), await readFile(join(manual, caminho)));
-  }
-  const cadastros = JSON.parse(await readFile(join(acervo, estrutura.acervo.banco), 'utf8'));
-  assert.ok(cadastros.length, 'A demo precisa de um cadastro distribuído persistente.');
-  for (const [codigo] of cadastros) {
-    const caminho = arquivoDoCodigoBanco(codigo, perfil.banco);
-    assert.ok((await readFile(join(estagio, caminho))).length);
-  }
-  assert.ok(!(await readdir(estagio)).includes(estrutura.acervo.raiz));
-});
-
-test('o Git exclui a raiz do acervo da exportação do código-fonte', async () => {
-  const { stdout } = await executar('git', ['check-attr', 'export-ignore', '--', estrutura.acervo.raiz], { cwd: checkout });
-  assert.equal(stdout.trim(), estrutura.acervo.raiz + ': export-ignore: set');
-});
-
-test('instala e monta o produto com a automação de Issues fora do checkout e preserva um pacote anterior', async t => {
-  const raiz = await mkdtemp(join(tmpdir(), 'caminus-release-'));
-  t.after(() => rm(raiz, { recursive: true, force: true }));
-  const estagio = join(raiz, 'estágio');
-  const extraido = join(raiz, 'extraído');
-  await Promise.all([mkdir(estagio), mkdir(extraido)]);
-  const pacote = 'produto final.tar.gz';
-  const empacotar = () => executar(process.execPath, [cli, '--pacote', pacote], { cwd: raiz });
-  await executar(process.execPath, [cli, estagio], { cwd: raiz });
-  await empacotar();
-  const esperados = [
-    '.github/ISSUE_TEMPLATE/caminus.md', '.github/workflows/caminus.yml',
-    '404.html', '_i.actions/caminus.mjs', '_i.actions/politica.json', 'index.html',
-  ];
-  const { stdout } = await executar('tar', ['-tzf', pacote], { cwd: raiz });
-  assert.deepEqual(stdout.trim().split(/\r?\n/).sort(), esperados);
-  await executar('tar', ['-xzf', pacote, '-C', extraido], { cwd: raiz });
-
+test('instala o ZIP isolado e publica apenas os HTMLs e os registros da instalação', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'caminus-instalacao-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const repo = join(temp, 'instalação');
+  const estagio = join(temp, 'pages');
+  await mkdir(repo);
+  const pacote = process.env.CAMINUS_ZIP;
+  assert.ok(pacote, 'Execute pelo verificador da suíte com os ZIPs da revisão.');
+  const { stdout } = await executar(python, ['-m', 'zipfile', '-e', pacote, repo]);
+  assert.equal(stdout.trim(), '');
+  const cli = (...args) => executar(process.execPath, ['_i.actions/caminus.mjs', 'montar', ...args], { cwd: repo });
+  await cli(estagio);
+  assert.deepEqual((await readdir(estagio)).sort(), ['404.html', 'index.html']);
   for (const nome of ['404.html', 'index.html']) {
-    assert.deepEqual(await readFile(join(extraido, nome)), await readFile(join(estagio, nome)), nome);
+    assert.deepEqual(await readFile(join(estagio, nome)), await readFile(join(repo, nome)), nome);
   }
-  assert.deepEqual(await readFile(join(extraido, 'index.html')),
-    await readFile(new URL('../produto/src/index.html', import.meta.url)), 'O pacote deve conter o índice mínimo');
-  for (const [fonte, arquivo] of [
-    ['caminus.yml', '.github/workflows/caminus.yml'], ['caminus.md', '.github/ISSUE_TEMPLATE/caminus.md'],
-    ['politica.json', '_i.actions/politica.json'],
+  const antes = await readFile(join(estagio, '404.html'));
+  await assert.rejects(cli(estagio), /vazio/);
+  assert.deepEqual(await readFile(join(estagio, '404.html')), antes);
+
+  const escrita = (codigo, destino) => JSON.stringify(['to.jcem', 1, 1, [[codigo, destino]]], null, 2) + '\n';
+  const manuais = [['guia', 'https://example.org/indice'], ['guia/inicio', 'https://example.org/manual']];
+  for (const [codigo, destino] of manuais) {
+    await mkdir(join(repo, codigo), { recursive: true });
+    await writeFile(join(repo, codigo, 'data.json'), escrita(codigo, destino));
+  }
+  await writeFile(join(repo, 'guia', 'notas.md'), 'Fora do Pages');
+  const url = 'https://example.org/banco';
+  const estado = aplicarPedido(estadoInicial(), { tipo: 'criar', destino: url }, {
+    repo: 'teste/isolado', issue: '37', numero: 1, titular: '1', ator: '1', mantenedor: false,
+    revisao: '2026-01-01T00:00:00Z', allowDestinationChanges: false, allowRemovals: false,
+    base: 'https://curto.example/', ocupados: [], manuais,
+  });
+  await mkdir(join(repo, '_i.estado'));
+  await writeFile(join(repo, '_i.estado', 'operacoes.json'), JSON.stringify(estado));
+  const completa = join(temp, 'publicada');
+  await cli(completa, 'https://curto.example/projeto/');
+  assert.deepEqual((await readdir(completa)).sort(), ['404.html', '_i.s', 'guia', 'index.html']);
+  assert.deepEqual((await readdir(join(completa, 'guia'))).sort(), ['data.json', 'inicio']);
+  assert.match(await readFile(join(completa, '404.html'), 'utf8'), /<meta name="caminus-base" content="\/projeto\/">/);
+  for (const [codigo, destino] of manuais) {
+    assert.equal(await readFile(join(completa, codigo, 'data.json'), 'utf8'), escrita(codigo, destino));
+  }
+  const pedidos = [];
+  t.mock.method(globalThis, 'fetch', async (url, opcoes) => {
+    const caminho = new URL(url).pathname;
+    pedidos.push([opcoes.method, caminho]);
+    assert.ok(caminho.startsWith('/projeto/'));
+    return new Response(await readFile(join(completa, caminho.slice('/projeto/'.length))), {
+      headers: { 'content-type': 'application/octet-stream' }
+    });
+  });
+  for (const [codigo, destino, caminho] of [
+    ['~A', url, '_i.s/p1/0/0.json'],
+    ...manuais.map(([codigo, destino]) => [codigo, destino, codigo + '/data.json'])
   ]) {
-    assert.deepEqual(await readFile(join(extraido, arquivo)),
-      await readFile(new URL('../gestao/distribuicao/' + fonte, import.meta.url)), arquivo);
+    pedidos.length = 0;
+    const resultado = await resolverRotaLiteral('/projeto/' + codigo, 'https://curto.example',
+      new AbortController().signal, { ...perfil, basePublica: '/projeto/' });
+    assert.deepEqual(resultado, { estado: 'destino', destino });
+    assert.deepEqual(pedidos, [['GET', '/projeto/' + caminho]]);
   }
-  const publica = join(raiz, 'publicada');
-  await mkdir(publica);
-  await executar(process.execPath, ['_i.actions/caminus.mjs', 'montar', publica], { cwd: extraido });
-  assert.deepEqual((await readdir(publica)).sort(), ['404.html', 'index.html']);
-  for (const nome of ['404.html', 'index.html']) {
-    assert.deepEqual(await readFile(join(publica, nome)), await readFile(join(extraido, nome)), nome);
-  }
-  const manual = join(extraido, 'ajuda', 'inicio');
-  await mkdir(manual, { recursive: true });
-  const cadastro = JSON.stringify(['to.jcem', 1, 1, [['ajuda/inicio', 'https://example.org/manual']]]);
-  await writeFile(join(manual, 'data.json'), cadastro);
-  const subcaminho = join(raiz, 'projeto-pages');
-  await executar(process.execPath, ['_i.actions/caminus.mjs', 'montar', subcaminho, 'https://example.org/projeto/'], { cwd: extraido });
-  assert.deepEqual((await readdir(subcaminho)).sort(), ['404.html', 'ajuda', 'index.html']);
-  assert.match(await readFile(join(subcaminho, '404.html'), 'utf8'), /<meta name="caminus-base" content="\/projeto\/">/);
-  assert.equal(await readFile(join(subcaminho, 'ajuda', 'inicio', 'data.json'), 'utf8'), cadastro);
-  const anterior = await readFile(join(raiz, pacote));
-  await assert.rejects(empacotar);
-  assert.deepEqual(await readFile(join(raiz, pacote)), anterior);
-  assert.deepEqual((await readdir(raiz)).sort(), ['estágio', 'extraído', pacote, 'projeto-pages', 'publicada']);
+  const rejeitado = join(temp, 'rejeitado');
+  const manual = join(repo, 'guia/data.json');
+  await writeFile(manual, escrita('guia', url));
+  await assert.rejects(cli(rejeitado), /colisão/i);
+  await writeFile(manual, escrita('guia', manuais[1][1]));
+  await assert.rejects(cli(rejeitado), /repetido/i);
+  await writeFile(manual, '[');
+  await assert.rejects(cli(rejeitado));
+  await writeFile(manual, ' '.repeat(perfil.dados.limiteBuildBytes + 1));
+  await assert.rejects(cli(rejeitado));
+  await writeFile(manual, escrita(...manuais[0]));
+  await symlink(estagio, join(repo, 'guia', 'atalho'), process.platform === 'win32' ? 'junction' : 'dir');
+  await assert.rejects(cli(rejeitado), /simbólico/i);
+  assert.equal((await readdir(temp)).includes('rejeitado'), false);
+});
+
+test('o empacotador preserva arquivo já existente', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'caminus-pacote-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const anterior = join(temp, 'produto.zip');
+  await writeFile(anterior, 'versão anterior');
+  await assert.rejects(executar(process.execPath, [scriptBuild, '--pacote', anterior], { cwd: temp }));
+  assert.equal(await readFile(anterior, 'utf8'), 'versão anterior');
 });
