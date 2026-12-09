@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cp, mkdir, readdir, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { comTemporario } from './temporario.mjs';
@@ -54,7 +54,8 @@ try {
       executar('git', ['merge-base', '--is-ancestor', revisao, 'refs/remotes/upstream/main']);
       executar('git', ['checkout', '-q', '--detach', revisao]);
       if (executar('git', ['rev-parse', 'HEAD'], true).trim() !== revisao) throw Error('Revisão divergente.');
-      for (const perfil of ['produto', 'prototipos/interfaces']) npm(['ci', '--prefix', '_i.caminus/' + perfil]);
+      // Revisões anteriores usavam outra CLI de release. Acione somente o contrato local de dois ZIPs.
+      await access(join(fonte, '_i.caminus/build/arquivo-zip.py'));
       node(['_i.caminus/build/release.ts', 'preparar', versao, entregas]);
     });
     await etapa('Conteúdo dos ZIPs de produto e documentação', () => {
@@ -62,6 +63,7 @@ try {
         [join(testes, 'scripts/arquivos.py'), fonte, entregas, versao], true).trim();
     });
     await etapa('Testes de contratos, instalação, interfaces e limpeza', async () => {
+      for (const perfil of ['produto', 'prototipos/interfaces']) npm(['ci', '--prefix', '_i.caminus/' + perfil]);
       const base = join(fonte, '_i.caminus');
       const diretorio = join(base, 'testes');
       await cp(join(testes, 'suite'), diretorio, { recursive: true });
@@ -69,7 +71,7 @@ try {
       await cp(join(testes, 'ensaios'), join(base, 'produto/ensaios'), { recursive: true });
       // A suíte da interface compara a compilação em estágio com a saída convencional.
       node(['_i.caminus/prototipos/interfaces/compilar.mjs', '--produto']);
-      const entradas = (await readdir(diretorio)).filter(p => p.endsWith('.test.mjs')).sort().map(p => join(diretorio, p));
+      const entradas = (await readdir(join(testes, 'suite'))).filter(p => p.endsWith('.test.mjs')).sort().map(p => join(diretorio, p));
       entradas.push(join(base, 'prototipos/interfaces/bundle.test.mjs'), join(testes, 'scripts/limpeza.test.mjs'));
       const tap = node(['--test', '--test-reporter=tap', '--test-concurrency=4', ...entradas], true);
       process.stdout.write(tap);
