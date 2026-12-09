@@ -15,6 +15,7 @@ const navegador = process.env.CAMINUS_NAVEGADOR || 'firefox';
 const relatorio = resolve(process.env.CAMINUS_RELATORIO || 'relatorio');
 const etapas = [];
 let contagens;
+let pastaDeTrabalho;
 let falhou = false;
 async function etapa(nome, acao) {
   const inicio = Date.now();
@@ -30,6 +31,7 @@ async function etapa(nome, acao) {
 
 try {
   await comTemporario(async pasta => {
+    pastaDeTrabalho = pasta;
     const fonte = join(pasta, 'fonte'), entregas = join(pasta, 'entregas'), runtime = join(pasta, 'temporarios');
     await mkdir(fonte);
     await mkdir(runtime);
@@ -93,6 +95,22 @@ try {
 } catch (erro) {
   falhou = true;
   console.error(erro.message);
+}
+if (pastaDeTrabalho) {
+  try {
+    await etapa('Remoção do checkout, dos ZIPs e dos cadastros temporários', async () => {
+      try {
+        await access(pastaDeTrabalho);
+      } catch (erro) {
+        if (erro.code === 'ENOENT') return;
+        throw erro;
+      }
+      throw Error('A área de ensaio ainda existe após a limpeza.');
+    });
+  } catch (erro) {
+    falhou = true;
+    console.error(erro.message);
+  }
 }
 const run = process.env.GITHUB_RUN_ID;
 const url = /^\d+$/.test(run || '') ? 'https://github.com/CaminusURI/tests/actions/runs/' + run : null;
