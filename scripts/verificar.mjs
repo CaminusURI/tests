@@ -57,7 +57,7 @@ try {
       executar('git', ['checkout', '-q', '--detach', revisao]);
       if (executar('git', ['rev-parse', 'HEAD'], true).trim() !== revisao) throw Error('Revisão divergente.');
       // Revisões anteriores usavam outra CLI de release. Acione somente o contrato local de dois ZIPs.
-      await access(join(fonte, '_i.caminus/build/arquivo-zip.py'));
+      await access(join(fonte, '_i.caminus/build/arquivo-zip.ts'));
       node(['_i.caminus/build/release.ts', 'preparar', versao, entregas]);
     });
     await etapa('Conteúdo dos ZIPs de produto e documentação', () => {
