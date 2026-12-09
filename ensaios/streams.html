@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><title>Compression Streams</title>
+<output>Executando</output><img hidden alt="" src="/aguardar-streams">
+<script type="module">
+const saida = document.querySelector('output');
+const transformar = (bytes, codec) => new Blob([bytes]).stream().pipeThrough(codec);
+async function expandir(bytes, teto) {
+  const leitor = transformar(bytes, new DecompressionStream('deflate')).getReader();
+  const blocos = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      total += value.length;
+      if (total > teto) { await leitor.cancel(); throw new RangeError('Teto excedido'); }
+      blocos.push(value);
+    }
+  } finally { leitor.releaseLock(); }
+  return new Blob(blocos).text();
+}
+async function rejeitar(bytes, teto, tipo) {
+  try { await expandir(bytes, teto); }
+  catch (erro) { if (erro instanceof tipo) return; throw erro; }
+  throw new Error('Entrada aceita indevidamente');
+}
+try {
+  const texto = 'Caminus · ação';
+  const original = new TextEncoder().encode(texto);
+  const legado = new Uint8Array(await (await fetch('/legado.zlib')).arrayBuffer());
+  const nativo = new Uint8Array(await new Response(transformar(original, new CompressionStream('deflate'))).arrayBuffer());
+  for (const bytes of [legado, nativo]) {
+    if (await expandir(bytes, original.length) !== texto) throw new Error('Round-trip divergente');
+    await rejeitar(bytes, original.length - 1, RangeError);
+    await rejeitar(bytes.slice(0, -1), 1024, TypeError);
+    const ruim = bytes.slice();
+    ruim[ruim.length - 1] ^= 1;
+    await rejeitar(ruim, 1024, TypeError);
+    await rejeitar(new Uint8Array([...bytes, 0]), 1024, TypeError);
+  }
+  await rejeitar(new Uint8Array(), 0, TypeError);
+  const vazio = await new Response(transformar(new Uint8Array(), new CompressionStream('deflate'))).arrayBuffer();
+  if (await expandir(vazio, 0) !== '') throw new Error('Fluxo vazio divergente');
+  saida.textContent = 'Validado';
+} catch (erro) { saida.textContent = String(erro); }
+finally { await fetch('/streams-concluido', { method: 'POST', body: saida.textContent }); }
+</script>
