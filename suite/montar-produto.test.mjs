@@ -44,7 +44,10 @@ test('instala o ZIP isolado e publica apenas os HTMLs e os registros da instala√
   const url = 'https://example.org/banco';
   const estado = aplicarPedido(estadoInicial(), { tipo: 'criar', destino: url }, {
     repo: 'teste/isolado', issue: '37', numero: 1, titular: '1', ator: '1', mantenedor: false,
-    revisao: '2026-01-01T00:00:00Z', allowDestinationChanges: false, allowRemovals: false,
+    revisao: '2026-01-01T00:00:00Z',
+    politica: { issues:{ ativa:true, criar:'autenticado', alterar:'nenhum', remover:'nenhum' },
+      integracoes:{ ativa:false, permissoes:{}, instalacoes:{} } },
+    acesso: { ator:'1', autenticado:true, colaborador:false, proprietario:false },
     base: 'https://curto.example/', ocupados: [], manuais,
   });
   await mkdir(join(repo, '_i.estado'));

@@ -22,7 +22,7 @@ produto_zip = f"caminus-{versao}.zip"
 docs_zip = f"caminus-docs-{versao}.zip"
 jekyll_zip = f"caminus-jekyll-{versao}.zip"
 esperados = {produto_zip, docs_zip}
-if versao == "0.2.1":
+if versao in {"0.2.1", "0.2.2"}:
     esperados.add(jekyll_zip)
 arquivos = sorted(entregas.iterdir())
 assert {p.name for p in arquivos} == esperados, arquivos

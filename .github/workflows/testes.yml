@@ -12,7 +12,7 @@ on:
         description: Versão usada apenas na compilação local dos ZIPs
         required: true
         type: string
-        default: '0.2.1'
+        default: '0.2.2'
       medir:
         description: Medir a compactação com duas amostras públicas de URLs
         type: boolean

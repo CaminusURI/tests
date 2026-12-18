@@ -6,7 +6,7 @@ import { comTemporario } from './temporario.mjs';
 
 const testes = fileURLToPath(new URL('../', import.meta.url));
 const upstream = 'https://github.com/CaminusURI/Caminus.git';
-const versao = process.env.CAMINUS_VERSAO || '0.2.1';
+const versao = process.env.CAMINUS_VERSAO || '0.2.2';
 if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(versao)) throw Error('Versão inválida.');
 const revisao = process.env.CAMINUS_SHA ||
   execFileSync('git', ['ls-remote', '--exit-code', upstream, 'refs/heads/main'], { encoding: 'utf8' }).split(/\s/)[0];
