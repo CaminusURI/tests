@@ -65,11 +65,11 @@ try {
     return stdout;
   }
   for (const [codigo, rota, arquivo] of [
-    ['~A', '/~A', '/_i.s/p1/0/0.json'],
+    ['~A', '/~A', '/_i.s/p1l1/0/0.json'],
     ['guia/inicio', '/guia/inicio/', '/guia/inicio/data.json'],
   ]) {
     const alvo = '/destino.html?origem=' + encodeURIComponent(codigo);
-    const json = JSON.stringify(['to.jcem', 1, 1, [[codigo, origem + alvo]]]);
+    const json = JSON.stringify(codigo === '~A' ? [[codigo, origem + alvo]] : ['to.jcem', 1, 1, [[codigo, origem + alvo]]]);
     dados.set(arquivo, codigo === '~A' ? deflateSync(json) : Buffer.from(json));
     pedidos.length = 0;
     destinoRecebido = Promise.withResolvers();

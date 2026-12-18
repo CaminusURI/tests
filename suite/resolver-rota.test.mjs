@@ -9,6 +9,7 @@ import { DadosInvalidos, resolverRotaLiteral, resolverTentativa } from '../produ
 const perfil = JSON.parse(readFileSync(new URL('../config/caminus.json', import.meta.url), 'utf8'));
 const destino = 'https://example.org/a%2Fb?x=1&x=2#';
 const envelope = (...registros) => JSON.stringify(['to.jcem', 1, 1, registros]);
+const lista = (...registros) => JSON.stringify(registros);
 const comAliases = (...registros) => JSON.stringify(['to.jcem', 2, 1, registros]);
 
 test('resolve ambas as modalidades pelo HTTP real e conta as consultas por tentativa', async t => {
@@ -27,39 +28,40 @@ test('resolve ambas as modalidades pelo HTTP real e conta as consultas por tenta
   }));
   const origem = 'http://127.0.0.1:' + servidor.address().port;
   const montagem = { ...perfil, aliasesPublicacao: ['https://pages.example/projeto/'] };
-  const shard = '/_i.s/p1/0/0.json';
+  const shard = '/_i.s/p1l1/0/0.json';
   const manual = '/guia/data.json';
   const pagina = '<html>' + perfil.resolvedor.marcador404;
-  const binario = deflateSync(comAliases(['~A', '0example!fa%2Fb?x=1&x=2#']));
+  const binario = deflateSync(lista(['~A', '0example!fa%2Fb?x=1&x=2#']));
   const corrompido = Buffer.from(binario);
   corrompido[corrompido.length - 1] ^= 1;
   const sinal = new AbortController().signal;
-  for (const caminho of ['/', '/_i.s/p1/0/0.json', '/a.b', '/~AA']) {
+  for (const caminho of ['/', '/_i.s/p1l1/0/0.json', '/a.b', '/~AA']) {
     assert.deepEqual(await resolverRotaLiteral(caminho, origem, sinal, perfil), { estado: 'rota-invalida' });
   }
   assert.deepEqual(pedidos, []);
   for (const [caminho, arquivo, status, tipo, corpo, esperado] of [
     ['/Guia/', manual, 200, 'application/json', envelope(['guia', destino]), { estado: 'destino', destino }],
     ['/guia', manual, 200, 'text/plain', envelope(['guia', destino]), { estado: 'destino', destino }],
-    ['/~A', shard, 200, 'application/json', envelope(['~A', destino]), { estado: 'destino', destino }],
-    ['/~A', shard, 200, 'application/json', comAliases(['~A', '0example!fa%2Fb?x=1&x=2#']), { estado: 'destino', destino }],
+    ['/~A', shard, 200, 'application/json', lista(['~A', destino]), { estado: 'destino', destino }],
+    ['/~A', shard, 200, 'application/json', lista(['~A', '0example!fa%2Fb?x=1&x=2#']), { estado: 'destino', destino }],
+    ['/~A', shard, 200, 'application/json', envelope(['~A', destino]), TypeError],
     ['/~A', shard, 200, 'application/json', binario, { estado: 'destino', destino }],
     ['/~A', shard, 200, 'application/octet-stream', binario, { estado: 'destino', destino }],
     ['/~A', shard, 200, 'application/octet-stream', corrompido, TypeError],
     ['/guia', manual, 200, 'application/octet-stream', deflateSync(envelope(['guia', destino])), TypeError],
-    ['/~EA', shard, 200, 'application/json', comAliases(['~A', '0example!fguia#']), { estado: 'codigo-ausente' }],
-    ['/~A', shard, 200, 'application/json', comAliases(['~A', '0example!fguia#'], ['~EA', '0!z']), TypeError],
+    ['/~EA', shard, 200, 'application/json', lista(['~A', '0example!fguia#']), { estado: 'codigo-ausente' }],
+    ['/~A', shard, 200, 'application/json', lista(['~A', '0example!fguia#'], ['~EA', '0!z']), TypeError],
     ['/guia', manual, 200, 'application/json', comAliases(['guia', '0example!fguia#']), TypeError],
-    ['/~EA', shard, 200, 'application/json', envelope(['~A', destino]), { estado: 'codigo-ausente' }],
+    ['/~EA', shard, 200, 'application/json', lista(['~A', destino]), { estado: 'codigo-ausente' }],
     ['/guia/', manual, 404, 'text/plain', pagina, { estado: 'ausente', status: 404, pagina: 'projeto' }],
     ['/~A', shard, 410, 'text/plain', '', { estado: 'ausente', status: 410, pagina: null }],
     ['/~A', shard, 503, 'application/json', '[]', { estado: 'http', status: 503 }],
     ['/guia', manual, 200, 'text/html', pagina, { estado: 'html', pagina: 'projeto' }],
     ['/guia', manual, 200, 'application/json', '{', TypeError],
     ['/guia', manual, 200, 'application/json', envelope(['outro', destino]), TypeError],
-    ['/~A', shard, 200, 'application/json', envelope(['~A', destino], ['~B', destino]), TypeError],
+    ['/~A', shard, 200, 'application/json', lista(['~A', destino], ['~B', destino]), TypeError],
     ['/guia', manual, 200, 'application/json', envelope(['guia', origem + '/Guia/?x#y']), TypeError],
-    ['/~A', shard, 200, 'application/json', envelope(['~A', 'https://pages.example/projeto/guia/data.json']), TypeError],
+    ['/~A', shard, 200, 'application/json', lista(['~A', 'https://pages.example/projeto/guia/data.json']), TypeError],
   ]) {
     resposta = { status, tipo, corpo };
     const antes = pedidos.length;

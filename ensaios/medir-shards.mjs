@@ -40,24 +40,25 @@ function medir(urls, quantidade) {
     return [banco.prefixo + codificarPosicional(valor, [...banco.alfabeto], BigInt(banco.maximo)), url];
   });
   const esperados = new Map(registros);
-  const arquivos = distribuirShards(registros, dados, banco);
+  // Medir somente os bytes baixados pelo leitor ativo.
+  const arquivos = distribuirShards(registros, dados, { ...banco, layoutCompativel: undefined });
   let arquivosBytes = 0, secaoUrlsBytes = 0, compactados = 0, comAliases = 0;
   for (const [caminho, arquivo] of arquivos) {
     const zlib = arquivo[0] !== 0x5b; // JSON compacto produzido pelo gerador inicia com '['.
     const json = zlib ? expandirZlib(arquivo, dados.limiteLeituraBytes) : arquivo;
     if (zlib) assert.deepEqual(Buffer.from(json), inflateSync(arquivo, { maxOutputLength: dados.limiteBuildBytes }));
-    const envelope = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(json));
-    for (const [codigo] of envelope[3]) {
+    const pares = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(json));
+    for (const [codigo] of pares) {
       assert.equal(arquivoDoCodigoBanco(codigo, banco), caminho);
       assert.ok(esperados.has(codigo));
-      assert.equal(lerDestinoShard(envelope, codigo, dados, banco), esperados.get(codigo));
+      assert.equal(lerDestinoShard(pares, codigo, dados, banco), esperados.get(codigo));
       esperados.delete(codigo);
     }
-    const secao = Buffer.from(JSON.stringify(envelope[3].map(([, url]) => url)));
+    const secao = Buffer.from(JSON.stringify(pares.map(([, url]) => url)));
     secaoUrlsBytes += zlib ? deflateSync(secao, { level: 6 }).length : secao.length;
     arquivosBytes += arquivo.length;
     if (zlib) compactados++;
-    if (envelope[1] === dados.aliases.versao) comAliases++;
+    if (pares.some(([, url]) => /^[0-3]/.test(url))) comAliases++;
   }
   assert.equal(esperados.size, 0);
   const originais = urls.reduce((n, url) => n + Buffer.byteLength(url), 0);

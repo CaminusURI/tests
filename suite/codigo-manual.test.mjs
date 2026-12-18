@@ -38,7 +38,7 @@ test('integra o pathname a um único caminho de dados sob a base publicada', () 
     });
   }
   assert.deepEqual(classificarRota('/ensaio/~Qa', p), {
-    modalidade: 'banco', codigo: '~Qa', arquivo: '/ensaio/_i.s/p1/1/a.json',
+    modalidade: 'banco', codigo: '~Qa', arquivo: '/ensaio/_i.s/p1l1/1/a.json',
   });
   for (const path of ['/Guia', '/ensaiox/a', '/ensaio/~BA/', '/ensaio/~AA', '/ensaio/_i.s', '/ensaio/a/con']) {
     assert.equal(classificarRota(path, p), null, path);

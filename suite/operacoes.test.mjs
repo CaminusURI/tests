@@ -65,7 +65,7 @@ test('rejeita autoridade insuficiente, reedição material, unicidade, laços e 
   assert.throws(() => aplicarPedido(criado, alterar, contexto(1)), /já teve outro/);
   assert.throws(() => aplicarPedido(novo, criar, contexto(1, { manuais: [['guia', url]] })), /repetido/);
   assert.throws(() => aplicarPedido(novo, pedido('Excluir o destino atual ' + url), contexto(1, { manuais: [['guia', url]] })), /manual/);
-  assert.throws(() => aplicarPedido(novo, pedido('Criar ' + base + '~A'), contexto(1)), /retorna/);
+  assert.throws(() => aplicarPedido(novo, pedido('Criar ' + base + '~A'), contexto(1)), /laço na publicação/);
   assert.throws(() => aplicarPedido(novo, criar, contexto(1, { titular: Number(criador) })), /identidade/);
   assert.deepEqual(novo, estadoInicial());
 });

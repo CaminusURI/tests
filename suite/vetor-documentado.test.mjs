@@ -25,7 +25,7 @@ function blocos(tipo) {
 test('o vetor do guia é gerado sem o checkout e lido pelo Caminus em cada representação', async t => {
   const temp = await mkdtemp(join(tmpdir(), 'caminus-vetor-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
-  const [entrada, literal, aliases, direto] = blocos('json');
+  const [entrada, lista, literal, aliases, direto] = blocos('json');
   const [exemplo] = blocos('javascript');
   const hex = blocos('text').find(texto => /^[0-9a-f]+$/.test(texto));
   const registros = JSON.parse(entrada);
@@ -36,19 +36,23 @@ test('o vetor do guia é gerado sem o checkout e lido pelo Caminus em cada repre
 
   const { dados, banco } = perfil;
   const arquivos = distribuirShards(registros, dados, banco);
-  assert.equal(arquivos.size, 2);
+  assert.equal(arquivos.size, 4);
   for (const [nome, bytes] of arquivos) {
     assert.deepEqual(await readFile(join(temp, nome)), Buffer.from(bytes));
   }
   const expandido = expandirZlib(Buffer.from(hex, 'hex'), dados.limiteLeituraBytes);
   assert.equal(Buffer.byteLength(hex, 'hex'), 68);
   assert.equal(new TextDecoder().decode(expandido), aliases);
+  const anterior = { ...banco, shard: { ...banco.shard, layout: 'p1' } };
+  assert.deepEqual(JSON.parse(lista), registros.slice(0, 2));
   const principal = arquivoDoCodigoBanco('~A', banco);
   for (const [codigo, destino] of registros) {
     const textos = arquivoDoCodigoBanco(codigo, banco) === principal ? [literal, aliases] : [direto];
+    const ativo = textos.includes(literal) ? lista : '[["~B","0example!f"]]';
+    assert.equal(lerDestinoShard(JSON.parse(ativo), codigo, dados, banco), destino);
     for (const texto of textos) {
       const json = interpretarJsonPublico(Buffer.from(texto), 'application/json');
-      assert.equal(lerDestinoShard(json, codigo, dados, banco), destino);
+      assert.equal(lerDestinoShard(json, codigo, dados, anterior), destino);
     }
   }
 });

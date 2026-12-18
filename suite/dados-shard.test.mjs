@@ -3,8 +3,23 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { lerDestinoShard, lerDestinoShardLiteral } from '../produto/src/dados-shard.ts';
 
-const { dados, banco } = JSON.parse(readFileSync(new URL('../config/caminus.json', import.meta.url), 'utf8'));
+const { dados, banco: atual } = JSON.parse(readFileSync(new URL('../config/caminus.json', import.meta.url), 'utf8'));
+const banco = { ...atual, shard: { ...atual.shard, layout: 'p1' } };
 const envelope = registros => ['to.jcem', 1, 1, registros];
+test('p1l1 lê pares homogêneos e rejeita mistura, envelope, ordem, bucket e vizinho inválido', () => {
+  const pares = [['~A', 'https://example.org/'], ['~EA', 'https://example.org/guia']];
+  const consultar = lista => lerDestinoShard(lista, '~A', dados, atual);
+  assert.equal(consultar(pares), pares[0][1]);
+  assert.equal(lerDestinoShard(pares, '~EA', dados, atual), 'https://example.org/guia');
+  for (const invalido of [envelope(pares), [...pares].reverse(), [pares[0], ['~B', pares[1][1]]],
+    [pares[0], ['~EA', '0example!fguia']], [['~A', '0example!f'], pares[1]],
+    [['~A', '0example!f'], ['~EA', '0!z']], [pares[0], ['~EA', pares[0][1]]]]) {
+    assert.throws(() => consultar(invalido), TypeError);
+  }
+  const reduzido = { ...dados, aliases: { ...dados.aliases, limiteDestinosBytes: 20 } };
+  assert.throws(() => lerDestinoShard(pares, '~A', reduzido, atual), RangeError);
+});
+
 const ler = (dado, codigo) => lerDestinoShardLiteral(dado, codigo, dados, banco);
 // Valores 3328, 0 e 1792: mesmo resto por 256, em ordem ASCII dos códigos.
 const registros = [

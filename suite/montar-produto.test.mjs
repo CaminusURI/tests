@@ -67,7 +67,7 @@ test('instala o ZIP isolado e publica apenas os HTMLs e os registros da instala√
     });
   });
   for (const [codigo, destino, caminho] of [
-    ['~A', url, '_i.s/p1/0/0.json'],
+    ['~A', url, '_i.s/p1l1/0/0.json'],
     ...manuais.map(([codigo, destino]) => [codigo, destino, codigo + '/data.json'])
   ]) {
     pedidos.length = 0;
@@ -79,7 +79,7 @@ test('instala o ZIP isolado e publica apenas os HTMLs e os registros da instala√
   const rejeitado = join(temp, 'rejeitado');
   const manual = join(repo, 'guia/data.json');
   await writeFile(manual, escrita('guia', url));
-  await assert.rejects(cli(rejeitado), /colis√£o/i);
+  await assert.rejects(cli(rejeitado), /Destino repetido no acervo/i);
   await writeFile(manual, escrita('guia', manuais[1][1]));
   await assert.rejects(cli(rejeitado), /repetido/i);
   await writeFile(manual, '[');

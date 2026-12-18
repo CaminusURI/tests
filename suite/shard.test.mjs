@@ -9,16 +9,17 @@ const { banco: { shard: perfil } } = JSON.parse(readFileSync(arquivo, 'utf8'));
 test('perfil inicial reproduz os seis caminhos do RCF e o limite de 64 bits', () => {
   // Os valores são os inteiros dos exemplos ~A, ~BA, ~Qa, ~qa, ~D_ e ~EA.
   for (const [valor, esperado] of [
-    [0n, '_i.s/p1/0/0.json'], [64n, '_i.s/p1/4/0.json'],
-    [1050n, '_i.s/p1/1/a.json'], [2714n, '_i.s/p1/9/a.json'],
-    [255n, '_i.s/p1/f/f.json'], [256n, '_i.s/p1/0/0.json'],
-    [(1n << 64n) - 1n, '_i.s/p1/f/f.json'],
+    [0n, '_i.s/p1l1/0/0.json'], [64n, '_i.s/p1l1/4/0.json'],
+    [1050n, '_i.s/p1l1/1/a.json'], [2714n, '_i.s/p1l1/9/a.json'],
+    [255n, '_i.s/p1l1/f/f.json'], [256n, '_i.s/p1l1/0/0.json'],
+    [(1n << 64n) - 1n, '_i.s/p1l1/f/f.json'],
   ]) {
     assert.equal(caminhoShard(valor, perfil), esperado);
+    assert.equal(caminhoShard(valor, { ...perfil, layout: 'p1' }), esperado.replace('/p1l1/', '/p1/'));
   }
 });
 
-test('p1 distribui 10 mil emissões consecutivas entre os 256 arquivos', () => {
+test('p1l1 distribui 10 mil emissões consecutivas entre os 256 arquivos', () => {
   const contagens = new Map();
   for (let valor = 0n; valor < 10000n; valor++) {
     const caminho = caminhoShard(valor, perfil);

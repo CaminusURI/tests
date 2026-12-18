@@ -14,7 +14,7 @@ const registros = Array.from({ length: 40 }, (_, i) => {
 
 test('gera JSON direto quando compactar a entrada pequena aumentaria o download', () => {
   const bytes = gerarArquivoShard([['~A', 'https://a.co/']], dados, banco);
-  assert.equal(new TextDecoder().decode(bytes), '["to.jcem",2,1,[["~A","0a.co/"]]]');
+  assert.equal(new TextDecoder().decode(bytes), '[["~A","0a.co/"]]');
 });
 
 test('produz um fluxo zlib interoperável e determinístico para o shard denso', () => {

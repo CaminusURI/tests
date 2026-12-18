@@ -16,7 +16,7 @@ const registros = Object.freeze([
 
 test('monta só buckets ocupados com caminhos, conteúdo e ordem reproduzíveis', () => {
   const arquivos = gerar(registros);
-  assert.deepEqual([...arquivos.keys()], ['_i.s/p1/0/0.json', '_i.s/p1/0/1.json']);
+  assert.deepEqual([...arquivos.keys()], ['_i.s/p1l1/0/0.json', '_i.s/p1l1/0/1.json', '_i.s/p1/0/0.json', '_i.s/p1/0/1.json']);
   assert.deepEqual([...gerar([...registros].reverse())], [...arquivos]);
   for (const [codigo, url] of registros) {
     const rota = classificarRota('/' + codigo, perfil);

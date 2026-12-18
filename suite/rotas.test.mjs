@@ -28,10 +28,10 @@ test('localiza os códigos emitidos no arquivo previsto pelo RCF', () => {
     ['~A', '0/0'], ['~BA', '4/0'], ['~Qa', '1/a'], ['~qa', '9/a'],
     ['~D_', 'f/f'], ['~EA', '0/0'], ['~P__________', 'f/f'],
   ]) {
-    assert.equal(arquivoDoCodigoBanco(codigo, perfil.banco), '_i.s/p1/' + arquivo + '.json');
+    assert.equal(arquivoDoCodigoBanco(codigo, perfil.banco), '_i.s/p1l1/' + arquivo + '.json');
   }
   const alternativo = { ...perfil.banco, prefixo: '!', alfabeto: 'ab', maximo: '3' };
-  assert.equal(arquivoDoCodigoBanco('!ba', alternativo), '_i.s/p1/0/2.json');
+  assert.equal(arquivoDoCodigoBanco('!ba', alternativo), '_i.s/p1l1/0/2.json');
 });
 
 test('rejeita grafias ambíguas, valores fora do perfil e rotas de pasta no banco', () => {

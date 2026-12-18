@@ -19,7 +19,7 @@ test('o ponto segrega recursos internos e preserva sublinhados nos códigos', ()
     assert.equal(classificarRota(path, perfil), null);
   }
   for (const path of ['/meu_guia', '/meu_guia/parte_2/']) assert.equal(classificarRota(path, perfil).modalidade, 'manual');
-  assert.equal(classificarRota('/~D_', perfil).arquivo, '/_i.s/p1/f/f.json');
+  assert.equal(classificarRota('/~D_', perfil).arquivo, '/_i.s/p1l1/f/f.json');
   assert.throws(() => validarNamespaces({ ...perfil, prefixosInternos: ['_'] }));
   assert.throws(() => validarNamespaces({ ...perfil, manual: { ...perfil.manual, adicionais: '_-.' } }));
   assert.throws(() => validarNamespaces({ ...perfil, banco: { ...perfil.banco, alfabeto: perfil.banco.alfabeto + '.' } }));
@@ -43,7 +43,7 @@ test('novos recursos de checkout exigem posição reservada', async t => {
 
 test('valida inclusões e ausências inclusive dentro da pasta manual e dos shards', async t => {
   const raiz = await raizTemporaria(t);
-  const lista = ['404.html', 'index.html', 'guia/inicio/data.json', '_i.s/p1/0/0.json'];
+  const lista = ['404.html', 'index.html', 'guia/inicio/data.json', '_i.s/p1/0/0.json', '_i.s/p1l1/0/0.json'];
   for (const caminho of lista) {
     const partes = caminho.split('/');
     await mkdir(join(raiz, ...partes.slice(0, -1)), { recursive: true });
