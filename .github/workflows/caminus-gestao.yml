@@ -1,0 +1,86 @@
+name: Caminus gestão
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+concurrency:
+  group: caminus-gestao
+  cancel-in-progress: false
+permissions:
+  contents: write
+  actions: write
+jobs:
+  gestao:
+    if: github.ref_protected && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BRANCH: ${{ github.event.repository.default_branch }}
+      CAMINUS_REPOSITORIO: ${{ vars.CAMINUS_REPOSITORIO || github.repository }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - id: selecao
+        env:
+          GH_TOKEN: ${{ env.CAMINUS_REPOSITORIO == github.repository && github.token || secrets.CAMINUS_LEITURA }}
+        run: |
+          set -euo pipefail
+          # Fixar os dois IDs na mesma resposta, antes de expô-los à próxima etapa.
+          ids=$(node _i.actions/caminus.mjs selecionar-github | jq -ers '
+            def id: type == "string" and length <= 15 and test("^[1-9]") and (test("[^0-9]") | not);
+            select(length == 1) | .[0] | select((.execucao | id) and (.artefato | id))
+            | ("execucao=" + .execucao), ("artefato=" + .artefato)')
+          printf '%s\n' "$ids" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ env.CAMINUS_REPOSITORIO == github.repository && github.token || secrets.CAMINUS_LEITURA }}
+          run-id: ${{ steps.selecao.outputs.execucao }}
+          artifact-ids: ${{ steps.selecao.outputs.artefato }}
+          repository: ${{ env.CAMINUS_REPOSITORIO }}
+          path: ${{ runner.temp }}/editorial
+          merge-multiple: true
+          skip-decompress: true
+          digest-mismatch: error
+      - id: aplicar
+        env:
+          GH_TOKEN: ${{ env.CAMINUS_REPOSITORIO == github.repository && github.token || secrets.CAMINUS_LEITURA }}
+          PAGES_URL: ${{ vars.CAMINUS_PAGES_URL }}
+          CAMINUS_EXECUCAO: ${{ steps.selecao.outputs.execucao }}
+          CAMINUS_ARTEFATO: ${{ steps.selecao.outputs.artefato }}
+        run: |
+          set -euo pipefail
+          arquivo="$RUNNER_TEMP/editorial/caminus.json"
+          test -f "$arquivo" && test -s "$arquivo" && test ! -L "$arquivo" || { echo 'Arquivo inexistente, vazio ou symlink.'; exit 1; }
+          git ls-files --error-unmatch -- _i.actions/institucional.json > /dev/null
+          inicial=$(git status --porcelain --untracked-files=all)
+          test -z "$inicial"
+          node _i.actions/caminus.mjs lote-github < "$arquivo" > /dev/null
+          node _i.actions/caminus.mjs montar "$RUNNER_TEMP/verificado" "$PAGES_URL"
+          git add -- _i.estado/operacoes.json
+          # Revalidar a origem. O segundo passe não pode alterar o candidato.
+          node _i.actions/caminus.mjs lote-github < "$arquivo" | jq -es 'length == 1 and .[0].resultado == "repetido"' > /dev/null
+          git diff --exit-code > /dev/null
+          novos=$(git ls-files --others --exclude-standard)
+          test -z "$novos"
+          if git diff --cached --quiet; then
+            exit 0
+          else
+            test "$?" -eq 1
+          fi
+          staged=$(git diff --cached --name-only)
+          test "$staged" = "_i.estado/operacoes.json"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Sincroniza lote editorial do Caminus"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          echo "alterado=sim" >> "$GITHUB_OUTPUT"
+      - if: steps.aplicar.outputs.alterado == 'sim' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh workflow run caminus.yml --ref "$BRANCH"

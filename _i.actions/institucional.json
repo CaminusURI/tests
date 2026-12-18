@@ -1,0 +1,11 @@
+{
+  "escopo": "caminus.json",
+  "contexto": {
+    "ativa": true,
+    "permissoes": {},
+    "instalacao": "jekyll-tests-021"
+  },
+  "repo": "1489162490",
+  "workflow": "458887870",
+  "ref": "refs/heads/caminus-editorial"
+}
