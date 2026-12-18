@@ -1,4 +1,4 @@
-"""Verifica seleção exata e conteúdo dos dois ZIPs contra a revisão Git."""
+"""Verifica seleção exata e conteúdo dos ZIPs contra a revisão Git."""
 import hashlib
 from pathlib import Path
 import subprocess
@@ -18,15 +18,31 @@ estaticos = {
 produto = set(estaticos) | {"404.html", "_i.actions/caminus.mjs"}
 fontes = git("ls-tree", "-r", "--name-only", "-z", "HEAD", "--", "_i.caminus/docs", "_i.rcf").decode().split("\0")
 documentos = {p for p in fontes if p.endswith(".md")} | {"README.md", "RCF.md", "LICENSE.md"}
-arquivos = sorted(entregas.glob("*.zip"))
-assert len(arquivos) == 2, arquivos
+produto_zip = f"caminus-{versao}.zip"
+docs_zip = f"caminus-docs-{versao}.zip"
+jekyll_zip = f"caminus-jekyll-{versao}.zip"
+esperados = {produto_zip, docs_zip}
+if versao == "0.2.1":
+    esperados.add(jekyll_zip)
+arquivos = sorted(entregas.iterdir())
+assert {p.name for p in arquivos} == esperados, arquivos
+assert all(p.is_file() and not p.is_symlink() for p in arquivos)
 produto_encontrado = None
 docs_encontrados = False
 for caminho in arquivos:
     with zipfile.ZipFile(caminho) as zipado:
         nomes = zipado.namelist()
         assert len(nomes) == len(set(nomes)) and zipado.testzip() is None, caminho
-        if "404.html" in nomes:
+        if caminho.name == jekyll_zip:
+            fontes_jekyll = {"captura.rb", "compilar.rb", "inventario.rb", "caminus.rb", "entrega.rb",
+                              "caminus-editorial.yml", "caminus-gestao.yml"}
+            assert set(nomes) == fontes_jekyll | {"VERSION", "REVISION", "LICENSE.md"}, nomes
+            assert zipado.read("VERSION") == (versao + "\n").encode()
+            assert zipado.read("REVISION") == git("rev-parse", "HEAD")
+            assert zipado.read("LICENSE.md") == git("show", "HEAD:LICENSE.md")
+            for nome in fontes_jekyll:
+                assert zipado.read(nome) == git("show", "HEAD:_i.caminus/integracoes/jekyll/" + nome), nome
+        elif caminho.name == produto_zip:
             assert set(nomes) == produto and produto_encontrado is None, nomes
             for nome, fonte in estaticos.items():
                 assert zipado.read(nome) == (referencia / fonte).read_bytes(), nome

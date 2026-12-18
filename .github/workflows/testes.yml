@@ -9,10 +9,10 @@ on:
         required: false
         type: string
       versao:
-        description: Versão usada apenas na compilação local dos dois ZIPs
+        description: Versão usada apenas na compilação local dos ZIPs
         required: true
         type: string
-        default: '0.3.0'
+        default: '0.2.1'
       medir:
         description: Medir a compactação com duas amostras públicas de URLs
         type: boolean
@@ -43,7 +43,7 @@ jobs:
       - id: suite
         env:
           CAMINUS_SHA: ${{ inputs.revisao }}
-          CAMINUS_VERSAO: ${{ inputs.versao || '0.3.0' }}
+          CAMINUS_VERSAO: ${{ inputs.versao }}
           CAMINUS_MEDIR: ${{ inputs.medir && '1' || '0' }}
           CAMINUS_RELATORIO: ${{ runner.temp }}/relatorio
         run: node scripts/verificar.mjs

@@ -6,7 +6,7 @@ import { comTemporario } from './temporario.mjs';
 
 const testes = fileURLToPath(new URL('../', import.meta.url));
 const upstream = 'https://github.com/CaminusURI/Caminus.git';
-const versao = process.env.CAMINUS_VERSAO || '0.3.0';
+const versao = process.env.CAMINUS_VERSAO || '0.2.1';
 if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(versao)) throw Error('Versão inválida.');
 const revisao = process.env.CAMINUS_SHA ||
   execFileSync('git', ['ls-remote', '--exit-code', upstream, 'refs/heads/main'], { encoding: 'utf8' }).split(/\s/)[0];
@@ -56,11 +56,11 @@ try {
       executar('git', ['merge-base', '--is-ancestor', revisao, 'refs/remotes/upstream/main']);
       executar('git', ['checkout', '-q', '--detach', revisao]);
       if (executar('git', ['rev-parse', 'HEAD'], true).trim() !== revisao) throw Error('Revisão divergente.');
-      // Revisões anteriores usavam outra CLI de release. Acione somente o contrato local de dois ZIPs.
+      // Revisões anteriores usavam outra CLI de release. Execute apenas a preparação local.
       await access(join(fonte, '_i.caminus/build/arquivo-zip.ts'));
       node(['_i.caminus/build/release.ts', 'preparar', versao, entregas]);
     });
-    await etapa('Conteúdo dos ZIPs de produto e documentação', () => {
+    await etapa('Conteúdo dos ZIPs de produto, documentação e integrações', () => {
       env.CAMINUS_ZIP = executar(process.platform === 'win32' ? 'python' : 'python3',
         [join(testes, 'scripts/arquivos.py'), fonte, entregas, versao], true).trim();
     });

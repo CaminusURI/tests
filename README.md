@@ -12,12 +12,12 @@ Para rodar localmente, instale Git, Node.js 24 com npm, Python 3 e Firefox. Com 
 node scripts/verificar.mjs
 ```
 
-O comando obtém o SHA atual de `CaminusURI/Caminus/main`. Para fixar a revisão, informe `CAMINUS_SHA`. Para usar uma instalação específica do navegador, configure `CAMINUS_NAVEGADOR` com seu caminho. Use `CAMINUS_VERSAO` para escolher a versão do ensaio (padrão `0.3.0`) e `CAMINUS_RELATORIO` para indicar uma pasta nova ou vazia (padrão `relatorio/`). O contrato testado é o dos dois ZIPs. Para testar as duas amostras públicas de compactação, marque **Medir** no workflow ou defina `CAMINUS_MEDIR=1`. A medição opcional precisa de acesso à rede e registra contagens, tamanhos e hashes nos logs.
+O comando obtém o SHA atual de `CaminusURI/Caminus/main`. Para fixar a revisão, informe `CAMINUS_SHA`. Para usar uma instalação específica do navegador, configure `CAMINUS_NAVEGADOR` com seu caminho. Use `CAMINUS_VERSAO` para escolher a versão do ensaio (padrão `0.2.1`) e `CAMINUS_RELATORIO` para indicar uma pasta nova ou vazia (padrão `relatorio/`). A versão deve corresponder ao plano da revisão escolhida. Para testar as duas amostras públicas de compactação, marque **Medir** no workflow ou defina `CAMINUS_MEDIR=1`. A medição opcional precisa de acesso à rede e registra contagens, tamanhos e hashes nos logs.
 
 ## O que a execução verifica
 
-1. Obtém o checkout do produto, fixa a revisão e instala as dependências dos lockfiles. Compila o ZIP instalável e o ZIP documental.
-2. Confere no produto os dois HTMLs, a CLI, a política, o workflow e o modelo de Issue. No ZIP documental compara os Markdown com os blobs Git da mesma revisão e verifica a versão. Entradas extras e repetidas reprovam a execução.
+1. Obtém o checkout do produto, fixa a revisão e instala as dependências dos lockfiles. Compila o ZIP instalável, o ZIP documental e os complementos previstos pela revisão.
+2. Confere no produto os dois HTMLs, a CLI, a política, o workflow e o modelo de Issue. No ZIP documental compara os Markdown com os blobs Git da mesma revisão e verifica a versão. Para a 0.2.1, exige também o ZIP Jekyll com a versão, o SHA, a licença, os scripts Ruby e os dois workflows conferidos contra a mesma revisão. Entradas extras e repetidas reprovam a execução.
 3. Copia desta suíte apenas os ensaios para dentro do checkout temporário. Os testes importam os módulos, a configuração, os modelos editáveis e os exemplos de documentação da revisão examinada. O teste de montagem instala o ZIP fora do checkout, cria registros temporários e verifica a saída pública da CLI.
 4. Serve a 404 compilada em loopback, abre duas rotas no Firefox e confere a navegação até o destino, inclusive a quantidade de GETs para os dados. A página de ensaio de streams também roda no navegador.
 5. Remove o checkout, os dados gerados, o perfil do navegador e os ZIPs temporários. O microteste de limpeza exercita os caminhos de sucesso e de exceção. Somente `index.html` e `resultado.json` compõem o relatório publicado.
