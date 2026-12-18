@@ -68,6 +68,37 @@
       ],
       "lacunas": [],
       "aceitaEm": "2026-12-18T17:11:45.744Z"
+    },
+    {
+      "instalacao": "jekyll-tests-021",
+      "lote": {
+        "versao": 1,
+        "operacao": "50346732582",
+        "revisao": "0a3ef171bf306137847089297cdabd0d3b64e1af",
+        "modo": "inventario",
+        "itens": [
+          {
+            "tipo": "pagina",
+            "id": "sobre",
+            "acao": "sincronizar",
+            "destino": "https://example.org/blog/sobre/",
+            "caminho": "guia/inicio"
+          },
+          {
+            "tipo": "post",
+            "id": "relato-9",
+            "acao": "remover"
+          }
+        ]
+      },
+      "hash": "68ab40927a27f9859e8e9e491e90c224fb8f2cd43dddfaf3b0a2040f7a9d8056",
+      "inicio": "1",
+      "codigos": [
+        "guia/inicio",
+        "~A"
+      ],
+      "lacunas": [],
+      "aceitaEm": "2026-12-18T17:13:45.486Z"
     }
   ]
 }
